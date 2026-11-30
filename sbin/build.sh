@@ -2492,10 +2492,14 @@ wipeOutOldTargetDir
 createTargetDir
 
 echo "build.sh : $(date +%T) : Configuring workspace inc. clone and cacerts generation ..."
+# Authenticate github.ibm.com git access (if a GitHub App token is supplied) for the clone, the patches clone and the
+# tag fetch in getOpenJDKUpdateAndBuildVersion
+setupGheGitConfig
 configureWorkspace
 
 echo "build.sh : $(date +%T) : Initiating build ..."
 getOpenJDKUpdateAndBuildVersion
+cleanupGheGitConfig
 if [[ "$OSTYPE" == "cygwin" ]] || [[ "$OSTYPE" == "msys" ]]; then
   patchFreetypeWindows
 fi

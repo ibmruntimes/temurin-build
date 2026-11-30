@@ -438,6 +438,47 @@ cloneOpenJDKGitRepo() {
   git clone "${GIT_CLONE_ARGUMENTS[@]}"
 }
 
+# If a username and token have been supplied (eg. by a Jenkins credential bound to GHE_USER and GHE_TOKEN),
+# authenticate every git operation to github.ibm.com made by this script and the scripts it calls (clone, fetch,
+# get_source.sh). The settings go in a temporary config file found through XDG_CONFIG_HOME, so nothing is written to
+# ~/.gitconfig or to any repo's .git/config. Everything is scoped to github.ibm.com, so other hosts are unaffected.
+# build.sh calls this before configureWorkspace and cleanupGheGitConfig after getOpenJDKUpdateAndBuildVersion, as that
+# also fetches from the origin.
+#  - insteadOf rewrites git@github.ibm.com: ssh URLs to https, as ssh to GHE is not available
+#  - the inline credential helper's single quotes leave ${GHE_USER} and ${GHE_TOKEN} for the helper's shell to
+#    expand, so the token is never written to a URL, the command line, the log, or a file
+setupGheGitConfig() {
+  echo "DIAG: $(git --version)"
+  if [ -z "${GHE_USER:-}" ] || [ -z "${GHE_TOKEN:-}" ]; then
+    return 0
+  fi
+  GHE_ORIG_XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-}"
+  GHE_GIT_CONFIG_DIR="$(mktemp -d)"
+  mkdir -p "${GHE_GIT_CONFIG_DIR}/git"
+  local gitConfig="${GHE_GIT_CONFIG_DIR}/git/config"
+  git config --file "${gitConfig}" "url.https://github.ibm.com/.insteadOf" "git@github.ibm.com:"
+  # shellcheck disable=SC2016
+  git config --file "${gitConfig}" "credential.https://github.ibm.com.helper" \
+    '!f() { echo "username=${GHE_USER}"; echo "password=${GHE_TOKEN}"; }; f'
+  export XDG_CONFIG_HOME="${GHE_GIT_CONFIG_DIR}"
+  export GIT_TERMINAL_PROMPT=0
+}
+
+# Remove the temporary git config created by setupGheGitConfig
+cleanupGheGitConfig() {
+  if [ -z "${GHE_GIT_CONFIG_DIR:-}" ]; then
+    return 0
+  fi
+  if [ -n "${GHE_ORIG_XDG_CONFIG_HOME:-}" ]; then
+    export XDG_CONFIG_HOME="${GHE_ORIG_XDG_CONFIG_HOME}"
+  else
+    unset XDG_CONFIG_HOME
+  fi
+  unset GIT_TERMINAL_PROMPT
+  rm -rf "${GHE_GIT_CONFIG_DIR}"
+  GHE_GIT_CONFIG_DIR=""
+}
+
 # Create the workspace
 createWorkspace() {
   # Setting this to ensure none of the files we ship are group writable
