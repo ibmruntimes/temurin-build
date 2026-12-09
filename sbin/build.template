@@ -37,6 +37,16 @@ else
   fi
 fi
 
+# On Windows, append -Xint to small JVM tools to avoid JIT overhead/hangs on short-lived tools
+if [[ "$OSTYPE" == "cygwin"* ]] || [[ "$OSTYPE" == "msys"* ]]; then
+  for spec in $(/usr/bin/find . -maxdepth 3 -name "spec.gmk"); do
+    sed -i -e 's/^JAVA_FLAGS_SMALL:=.*/& -Xint/' \
+           -e 's/^JAVA_TOOL_FLAGS_SMALL:=.*/& -J-Xint/' "$spec"
+    echo "Updated small JVM flags for Windows in $spec:"
+    grep -E '^(JAVA_FLAGS_SMALL|JAVA_TOOL_FLAGS_SMALL):=' "$spec"
+  done
+fi
+
 #Templated var that, gets replaced by build.sh
 echo "{makeCommandArg}" > "$1/$2/makeCommandArg.txt"
 {makeCommandArg}
