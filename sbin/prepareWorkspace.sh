@@ -418,6 +418,13 @@ updateOpenj9Sources() {
       GSKIT_CREDENTIALS="-gskit-credential=$GSKIT_USERNAME:$GSKIT_PASSWORD"
     fi
 
+    # Point get_source.sh at the IBM openj9 repository instead of the Eclipse one.
+    # Avoid sed -i, as it is not portable (AIX, macOS). Rewrite in place via cat to keep the file mode.
+    sed 's#https://github\.com/eclipse-openj9/openj9\.git#https://github.ibm.com/runtimes/openj9.git#' get_source.sh > get_source.sh.tmp \
+      && cat get_source.sh.tmp > get_source.sh \
+      && rm -f get_source.sh.tmp
+    grep -n 'add_source openj9 ' get_source.sh
+
     # NOTE: fetched openssl will NOT be used in the RISC-V cross-compile situation
     bash get_source.sh -openssl-branch=openssl-3.5.10 ${OPENJCEPLUS_FLAGS} ${GSKIT_FLAGS} ${GSKIT_CREDENTIALS}
     cd "${BUILD_CONFIG[WORKSPACE_DIR]}"
